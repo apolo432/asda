@@ -2,13 +2,14 @@
 
 Advanced Software Design & Architecture, group 23-312 SW.
 
-One folder per practice, named by its lesson code. Each folder holds the complete project at the end of that practice. P04 continues the P03 project, so `P04/hotel-booking` contains the P03 documents plus the P04 changes.
+One folder per practice, named by its lesson code. Each folder holds the complete project at the end of that practice. Each practice continues the previous one, so a later folder contains the earlier documents plus its own changes.
 
 | Practice | Topic | Where | What is inside |
 | --- | --- | --- | --- |
 | P02 | OS introduction, kernels and process lifecycle | Course site | Submitted as the online worksheet |
 | P03 | Hotel booking domain and UML workshop | [P03/hotel-booking](P03/hotel-booking) | Requirements R1–R5, design notes, 5 UML diagrams, the app in Python |
 | P04 | Refactor a reservation design | [P04/hotel-booking](P04/hotel-booking) | The app split into a package, 8 unit tests, requirement R6, diagram "Classes - after" |
+| P05 | Hotel domain and context boundaries | [P05/hotel-booking](P05/hotel-booking) | Quality scenarios S1–S6, four contexts with their words, rules and borders, diagram "Context map". Code unchanged from P04 |
 
 ## How to run
 
@@ -37,4 +38,6 @@ python3 main.py --race            # the race still double-books
 | --- | --- |
 | `docs/requirements.md` | Requirements with a check and a proof line from the program output |
 | `docs/design-notes.md` | Answers for each step of the practice |
-| `docs/diagrams.drawio` | UML diagrams. Open at app.diagrams.net (File → Open from → Device). Pages: Use cases, Classes, Sequence - book, Sequence - cancel, Activity - book; P04 adds Classes - after |
+| `docs/quality-scenarios.md` | P05: stakeholders and six measurable quality scenarios |
+| `docs/contexts.md` | P05: the hotel's words, four contexts, rule owners and what crosses each border |
+| `docs/diagrams.drawio` | UML diagrams. Open at app.diagrams.net (File → Open from → Device). Pages: Use cases, Classes, Sequence - book, Sequence - cancel, Activity - book; P04 adds Classes - after; P05 adds Context map |
