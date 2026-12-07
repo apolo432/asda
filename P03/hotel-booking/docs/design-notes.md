@@ -1,0 +1,23 @@
+# P03 design notes
+
+## Why design before code
+Low-level design decides which classes exist (Guest, Room, Reservation, ...), what data each class keeps, which methods it has, and which class calls which. We draw these decisions as UML diagrams before coding, because a change in a diagram is cheap and a change in code is expensive, and the pair agrees on one picture before anyone types.
+
+## Where the methods live
+- Cancel() lives in Reservation: cancelling changes the reservation's own status, and only the reservation knows its status. BookingService.Cancel only finds the reservation and calls it.
+- HasOverlap() lives in ReservationStore: only the store can see all the reservations, so only it can check a request against them.
+
+## Activity traces
+- Omar, R7, 13–15 November, while Maya has 12–14: first diamond "Check-out after check-in?" Yes. Second diamond "A Confirmed booking shares a night?" Yes (the night of the 13th). The request ends at "Unavailable · save nothing".
+- Nora, R7, 14–16 November: first diamond Yes. Second diamond No (Maya's stay 12–14 and Nora's 14–16 share no night, because the check-out day is not counted). The request continues: save the reservation as Confirmed, send the confirmation email, answer "Accepted R102".
+- Omar, R8, 15–15 November: first diamond "Check-out after check-in?" No (15 is not after 15). The request ends at "InvalidDates · save nothing"; the second diamond is never reached.
+
+## Prediction
+Nora, R7, 14–16 November: Accepted R102. Her stay shares no night with Maya's 12–14, and Omar's refused request saved nothing, so the next id after R101 is R102.
+
+## The race
+Prediction: R7 will have 1 Confirmed reservation, because the second request will find the first one and answer Unavailable.
+
+Result of `python hotel_booking.py --race`: R7 has 2 Confirmed reservations (Maya: Accepted R101, Omar: Accepted R102), so the prediction was wrong.
+
+Both requests ran HasOverlap before either one called Save, so both saw an empty store and both were accepted. The problem is in Reserve, between store.has_overlap (the check) and store.save (the act): the slow step of half a second lets another request change the answer.

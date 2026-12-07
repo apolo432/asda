@@ -1,0 +1,40 @@
+# ASDA practice portfolio
+
+Advanced Software Design & Architecture, group 23-312 SW.
+
+One folder per practice, named by its lesson code. Each folder holds the complete project at the end of that practice. P04 continues the P03 project, so `P04/hotel-booking` contains the P03 documents plus the P04 changes.
+
+| Practice | Topic | Where | What is inside |
+| --- | --- | --- | --- |
+| P02 | OS introduction, kernels and process lifecycle | Course site | Submitted as the online worksheet |
+| P03 | Hotel booking domain and UML workshop | [P03/hotel-booking](P03/hotel-booking) | Requirements R1–R5, design notes, 5 UML diagrams, the app in Python |
+| P04 | Refactor a reservation design | [P04/hotel-booking](P04/hotel-booking) | The app split into a package, 8 unit tests, requirement R6, diagram "Classes - after" |
+
+## How to run
+
+Python 3.10 or newer, standard library only.
+
+P03:
+
+```bash
+cd P03/hotel-booking
+python3 hotel_booking.py          # demo: 9 lines
+python3 hotel_booking.py --race   # two guests book the same room at once: double booking
+```
+
+P04:
+
+```bash
+cd P04/hotel-booking
+python3 -m unittest -v            # 8 tests
+python3 main.py                   # the same 9 demo lines as P03
+python3 main.py --race            # the race still double-books
+```
+
+## Documents in each project
+
+| File | Content |
+| --- | --- |
+| `docs/requirements.md` | Requirements with a check and a proof line from the program output |
+| `docs/design-notes.md` | Answers for each step of the practice |
+| `docs/diagrams.drawio` | UML diagrams. Open at app.diagrams.net (File → Open from → Device). Pages: Use cases, Classes, Sequence - book, Sequence - cancel, Activity - book; P04 adds Classes - after |
