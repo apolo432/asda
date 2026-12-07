@@ -3,3 +3,4 @@ __pycache__/
 .venv/
 .idea/
 .vscode/
+.import_linter_cache/

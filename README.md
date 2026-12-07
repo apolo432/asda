@@ -11,6 +11,7 @@ One folder per practice, named by its lesson code. Each folder holds the complet
 | P04 | Refactor a reservation design | [P04/hotel-booking](P04/hotel-booking) | The app split into a package, 8 unit tests, requirement R6, diagram "Classes - after" |
 | P05 | Hotel domain and context boundaries | [P05/hotel-booking](P05/hotel-booking) | Quality scenarios S1–S6, four contexts with their words, rules and borders, diagram "Context map". Code unchanged from P04 |
 | P06 | Modular-monolith architecture review | [P06/hotel-booking](P06/hotel-booking) | The code moved into four modules (rooms, reservations, payments, notifications), 3 architecture checks with import-linter, ADR-001, diagram "Modules" |
+| P07 | Capacity and API design studio | [P07/hotel-booking](P07/hotel-booking) | Capacity estimate, OpenAPI contract, HTTP API (FastAPI) with 4 API tests, PostgreSQL in Docker, the seven checked requests |
 
 ## How to run
 
@@ -45,6 +46,19 @@ python3 main.py
 python3 main.py --race
 ```
 
+P07 (HTTP API on http://localhost:5080, PostgreSQL in Docker):
+
+```bash
+cd P07/hotel-booking
+docker compose up -d                       # PostgreSQL 18 with the rooms and reservations tables
+python3 -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+python3 -m pip install -r requirements.txt
+python3 -m unittest -v                     # 12 tests: 8 behaviour + 4 API
+lint-imports                               # Contracts: 3 kept, 0 broken.
+python3 main.py                            # the API; docs/api-check.md lists the requests to send
+python3 main.py --demo                     # the nine demo lines
+```
+
 ## Documents in each project
 
 | File | Content |
@@ -54,4 +68,7 @@ python3 main.py --race
 | `docs/quality-scenarios.md` | P05: stakeholders and six measurable quality scenarios |
 | `docs/contexts.md` | P05: the hotel's words, four contexts, rule owners and what crosses each border |
 | `docs/adr-001-modular-monolith.md` | P06: the decision to build one app with four modules |
+| `docs/capacity.md` | P07: the capacity estimate |
+| `docs/openapi.yaml` | P07: the API contract (open it in editor.swagger.io) |
+| `docs/api-check.md` | P07: seven requests against PostgreSQL and the restart check |
 | `docs/diagrams.drawio` | UML diagrams. Open at app.diagrams.net (File → Open from → Device). Pages: Use cases, Classes, Sequence - book, Sequence - cancel, Activity - book; P04 adds Classes - after; P05 adds Context map; P06 adds Modules |
