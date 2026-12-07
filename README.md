@@ -10,6 +10,7 @@ One folder per practice, named by its lesson code. Each folder holds the complet
 | P03 | Hotel booking domain and UML workshop | [P03/hotel-booking](P03/hotel-booking) | Requirements R1–R5, design notes, 5 UML diagrams, the app in Python |
 | P04 | Refactor a reservation design | [P04/hotel-booking](P04/hotel-booking) | The app split into a package, 8 unit tests, requirement R6, diagram "Classes - after" |
 | P05 | Hotel domain and context boundaries | [P05/hotel-booking](P05/hotel-booking) | Quality scenarios S1–S6, four contexts with their words, rules and borders, diagram "Context map". Code unchanged from P04 |
+| P06 | Modular-monolith architecture review | [P06/hotel-booking](P06/hotel-booking) | The code moved into four modules (rooms, reservations, payments, notifications), 3 architecture checks with import-linter, ADR-001, diagram "Modules" |
 
 ## How to run
 
@@ -32,6 +33,18 @@ python3 main.py                   # the same 9 demo lines as P03
 python3 main.py --race            # the race still double-books
 ```
 
+P06 (also checks the borders between the modules):
+
+```bash
+cd P06/hotel-booking
+python3 -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+python3 -m pip install import-linter
+python3 -m unittest -v            # 8 tests
+lint-imports                      # Contracts: 3 kept, 0 broken.
+python3 main.py
+python3 main.py --race
+```
+
 ## Documents in each project
 
 | File | Content |
@@ -40,4 +53,5 @@ python3 main.py --race            # the race still double-books
 | `docs/design-notes.md` | Answers for each step of the practice |
 | `docs/quality-scenarios.md` | P05: stakeholders and six measurable quality scenarios |
 | `docs/contexts.md` | P05: the hotel's words, four contexts, rule owners and what crosses each border |
-| `docs/diagrams.drawio` | UML diagrams. Open at app.diagrams.net (File → Open from → Device). Pages: Use cases, Classes, Sequence - book, Sequence - cancel, Activity - book; P04 adds Classes - after; P05 adds Context map |
+| `docs/adr-001-modular-monolith.md` | P06: the decision to build one app with four modules |
+| `docs/diagrams.drawio` | UML diagrams. Open at app.diagrams.net (File → Open from → Device). Pages: Use cases, Classes, Sequence - book, Sequence - cancel, Activity - book; P04 adds Classes - after; P05 adds Context map; P06 adds Modules |
