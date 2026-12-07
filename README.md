@@ -12,6 +12,7 @@ One folder per practice, named by its lesson code. Each folder holds the complet
 | P05 | Hotel domain and context boundaries | [P05/hotel-booking](P05/hotel-booking) | Quality scenarios S1–S6, four contexts with their words, rules and borders, diagram "Context map". Code unchanged from P04 |
 | P06 | Modular-monolith architecture review | [P06/hotel-booking](P06/hotel-booking) | The code moved into four modules (rooms, reservations, payments, notifications), 3 architecture checks with import-linter, ADR-001, diagram "Modules" |
 | P07 | Capacity and API design studio | [P07/hotel-booking](P07/hotel-booking) | Capacity estimate, OpenAPI contract, HTTP API (FastAPI) with 4 API tests, PostgreSQL in Docker, the seven checked requests |
+| P08 | Cache and scale experiment | [P08/hotel-booking](P08/hotel-booking) | GET /stats, a Redis cache for the search with TTL and invalidation, 2 cache tests, the measured experiment, ADR-002 |
 
 ## How to run
 
@@ -59,6 +60,17 @@ python3 main.py                            # the API; docs/api-check.md lists th
 python3 main.py --demo                     # the nine demo lines
 ```
 
+P08 (Redis cache for the search):
+
+```bash
+cd P08/hotel-booking
+docker compose up -d                       # PostgreSQL and Redis
+python3 -m pip install -r requirements.txt
+python3 -m unittest -v                     # 14 tests: 8 behaviour + 6 API
+lint-imports
+python3 tools/run_experiment.py            # the whole experiment of docs/cache-experiment.md (empties the database)
+```
+
 ## Documents in each project
 
 | File | Content |
@@ -71,4 +83,6 @@ python3 main.py --demo                     # the nine demo lines
 | `docs/capacity.md` | P07: the capacity estimate |
 | `docs/openapi.yaml` | P07: the API contract (open it in editor.swagger.io) |
 | `docs/api-check.md` | P07: seven requests against PostgreSQL and the restart check |
+| `docs/cache-experiment.md` | P08: measurements with and without the cache, the stale result, the hot key |
+| `docs/adr-002-cache-availability.md` | P08: the decision to cache the search in Redis |
 | `docs/diagrams.drawio` | UML diagrams. Open at app.diagrams.net (File → Open from → Device). Pages: Use cases, Classes, Sequence - book, Sequence - cancel, Activity - book; P04 adds Classes - after; P05 adds Context map; P06 adds Modules |
