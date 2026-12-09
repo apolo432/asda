@@ -13,6 +13,7 @@ One folder per practice, named by its lesson code. Each folder holds the complet
 | P06 | Modular-monolith architecture review | [P06/hotel-booking](P06/hotel-booking) | The code moved into four modules (rooms, reservations, payments, notifications), 3 architecture checks with import-linter, ADR-001, diagram "Modules" |
 | P07 | Capacity and API design studio | [P07/hotel-booking](P07/hotel-booking) | Capacity estimate, OpenAPI contract, HTTP API (FastAPI) with 4 API tests, PostgreSQL in Docker, the seven checked requests |
 | P08 | Cache and scale experiment | [P08/hotel-booking](P08/hotel-booking) | GET /stats, a Redis cache for the search with TTL and invalidation, 2 cache tests, the measured experiment, ADR-002 |
+| P09 | Protect the last seat | [P09/hotel-booking](P09/hotel-booking) | The double booking reproduced over HTTP, four repairs compared, an exclusion constraint in PostgreSQL, 2 concurrency tests, ADR-003 |
 
 ## How to run
 
@@ -71,6 +72,17 @@ lint-imports
 python3 tools/run_experiment.py            # the whole experiment of docs/cache-experiment.md (empties the database)
 ```
 
+P09 (the booking rule protected by PostgreSQL):
+
+```bash
+cd P09/hotel-booking
+docker compose down -v && docker compose up -d   # a fresh database with the exclusion constraint
+python3 -m unittest -v                     # 16 tests: 8 behaviour + 8 API
+lint-imports
+python3 main.py --race                     # the list store: "Only one guest has R7."
+python3 tools/race_experiment.py           # Steps 1-7 of docs/interleaving.md (empties the database)
+```
+
 ## Documents in each project
 
 | File | Content |
@@ -85,4 +97,6 @@ python3 tools/run_experiment.py            # the whole experiment of docs/cache-
 | `docs/api-check.md` | P07: seven requests against PostgreSQL and the restart check |
 | `docs/cache-experiment.md` | P08: measurements with and without the cache, the stale result, the hot key |
 | `docs/adr-002-cache-availability.md` | P08: the decision to cache the search in Redis |
+| `docs/interleaving.md` | P09: the double booking statement by statement, and the four repairs with their costs |
+| `docs/adr-003-booking-concurrency.md` | P09: the decision to enforce the booking rule with an exclusion constraint |
 | `docs/diagrams.drawio` | UML diagrams. Open at app.diagrams.net (File → Open from → Device). Pages: Use cases, Classes, Sequence - book, Sequence - cancel, Activity - book; P04 adds Classes - after; P05 adds Context map; P06 adds Modules |
