@@ -1,0 +1,3 @@
+# A client built against contract 1.7.0: it knows no token.
+DELETE /reservations/R101 HTTP/1.1
+Host: localhost:5080
