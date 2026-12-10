@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "booking-confirmed.v1",
+  "title": "BookingConfirmed, version 1: one entry of the broker stream notes",
+  "description": "Published by the booking app's relay; read by the notification service. Owner: booking team. Changes: docs/notification-contract.md.",
+  "type": "object",
+  "required": ["note", "event", "reservation", "payload"],
+  "properties": {
+    "note": {"type": "string", "pattern": "^[0-9]+$", "description": "The outbox id. Unique per note; the same value on every redelivery of the note."},
+    "event": {"const": "BookingConfirmed"},
+    "reservation": {"type": "string", "pattern": "^R[0-9]+$"},
+    "payload": {
+      "type": "object",
+      "description": "Sent as JSON text inside the stream entry.",
+      "required": ["reservationId", "guestEmail", "room", "checkIn", "checkOut"],
+      "properties": {
+        "reservationId": {"type": "string", "pattern": "^R[0-9]+$"},
+        "guestEmail": {"type": "string", "pattern": "^[^@ ]+@[^@ ]+$"},
+        "room": {"type": "string", "pattern": "^R[0-9]+$"},
+        "checkIn": {"type": "string", "format": "date"},
+        "checkOut": {"type": "string", "format": "date"}
+      }
+    }
+  },
+  "examples": [
+    {
+      "note": "9001",
+      "event": "BookingConfirmed",
+      "reservation": "R101",
+      "payload": {"room": "R7", "checkIn": "2026-11-12", "checkOut": "2026-11-14", "guestEmail": "maya@example.com", "reservationId": "R101"}
+    }
+  ]
+}
