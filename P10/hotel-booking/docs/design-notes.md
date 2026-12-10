@@ -1,0 +1,147 @@
+# P03 design notes
+
+## Why design before code
+Low-level design decides which classes exist (Guest, Room, Reservation, ...), what data each class keeps, which methods it has, and which class calls which. We draw these decisions as UML diagrams before coding, because a change in a diagram is cheap and a change in code is expensive, and the pair agrees on one picture before anyone types.
+
+## Where the methods live
+- Cancel() lives in Reservation: cancelling changes the reservation's own status, and only the reservation knows its status. BookingService.Cancel only finds the reservation and calls it.
+- HasOverlap() lives in ReservationStore: only the store can see all the reservations, so only it can check a request against them.
+
+## Activity traces
+- Omar, R7, 13–15 November, while Maya has 12–14: first diamond "Check-out after check-in?" Yes. Second diamond "A Confirmed booking shares a night?" Yes (the night of the 13th). The request ends at "Unavailable · save nothing".
+- Nora, R7, 14–16 November: first diamond Yes. Second diamond No (Maya's stay 12–14 and Nora's 14–16 share no night, because the check-out day is not counted). The request continues: save the reservation as Confirmed, send the confirmation email, answer "Accepted R102".
+- Omar, R8, 15–15 November: first diamond "Check-out after check-in?" No (15 is not after 15). The request ends at "InvalidDates · save nothing"; the second diamond is never reached.
+
+## Prediction
+Nora, R7, 14–16 November: Accepted R102. Her stay shares no night with Maya's 12–14, and Omar's refused request saved nothing, so the next id after R101 is R102.
+
+## The race
+Prediction: R7 will have 1 Confirmed reservation, because the second request will find the first one and answer Unavailable.
+
+Result of `python hotel_booking.py --race`: R7 has 2 Confirmed reservations (Maya: Accepted R101, Omar: Accepted R102), so the prediction was wrong.
+
+Both requests ran HasOverlap before either one called Save, so both saw an empty store and both were accepted. The problem is in Reserve, between store.has_overlap (the check) and store.save (the act): the slow step of half a second lets another request change the answer.
+
+# P04 design notes
+
+## Refactoring
+A refactoring changes the structure of the code (where things live and what they depend on) and must not change what the app does.
+
+Must stay the same:
+- The tests: the 6 behaviour tests pass before and after, and no test body changes.
+- The demo: it prints the same nine lines as in P03.
+- The race: it still double-books R7 (2 Confirmed reservations), because the slow step stays inside Reserve for now.
+
+## What our code breaks
+- BookingService asks for exactly ReservationStore (D: dependency inversion). In P07 we would have to edit BookingService just to use a database.
+- BookingService asks for exactly EmailSender (D and O). Adding SMS confirmations would mean editing BookingService, and a test cannot make the email fail on purpose, so it cannot prove that a failed email keeps the booking.
+
+## Proof
+- Tests: 8 passed, 0 failed (`python -m unittest -v`): the 6 from Step 2, plus R6 and SMS.
+- Demo: same. `python main.py` prints the same nine lines as in P03.
+- Race: same. `python main.py --race` still shows "Double booking!" with 2 Confirmed reservations for R7.
+
+# P06 design notes
+
+## Before
+- Tests: 8 passed (`python -m unittest -v`).
+- Demo: `python main.py` prints the same nine lines as in P03.
+- Race: `python main.py --race` shows "Double booking!" with 2 Confirmed reservations for R7.
+
+## Modules
+
+| Module | Public contract (others may use) | Internal code (only the module, the wiring and the tests) |
+|---|---|---|
+| Rooms | Room, the room catalog promise (RoomCatalog) | InMemoryRoomCatalog |
+| Reservations | BookingService, BookingResult, Reservation, DateRange, Guest, ReservationStatus, the store promise (ReservationStore) | InMemoryReservationStore |
+| Payments | PaymentStatus, the payment service promise (PaymentService) | SimulatedPaymentService |
+| Notifications | Confirmation, the notification sender promise (NotificationSender) | EmailNotificationSender, SmsNotificationSender |
+
+`main.py` (the wiring) is the only app file that names internal classes. The tests may name them too.
+
+## Architecture rules
+1. Reservations uses only the public contracts of other modules: BookingService may use the Notifications contract, never the email sender.
+2. Rooms does not depend on any other module: it knows nothing about reservations, money or messages.
+3. Payments and Notifications do not depend on Reservations: the arrows point one way, from Reservations outwards, so there is no dependency circle.
+
+The rules are import-linter contracts in `pyproject.toml`; `lint-imports` checks them.
+
+## Broken on purpose
+Prediction: rule 1 fails and names `reservations.booking` and `notifications.internal`.
+Result: with `from hotel_booking.notifications.internal import EmailNotificationSender` added to `hotel_booking/reservations/booking.py`, rule 1 "Reservations uses only the public contracts of other modules" was broken, and the message named `hotel_booking.reservations.booking -> hotel_booking.notifications.internal (l.9)`. The 8 tests stayed green. After removing the line: 3 kept, 0 broken.
+
+## After
+- Tests: 8 passed, and `lint-imports`: Contracts: 3 kept, 0 broken.
+- Demo: the same nine lines.
+- Race: still "Double booking!" with 2 Confirmed reservations for R7.
+
+Same as Before: moving the code into modules did not change what the app does.
+
+# P07 design notes
+
+## API decisions
+- Free rooms come in text order of the room number, so R10 comes before R7, and `after` compares text the same way.
+- A client compares the error's `title` (Unavailable, InvalidDates, UnknownRoom, InvalidRequest, NotFound); `detail` is a sentence for people and may change.
+- The room type is not a fixed list in the contract: it is catalog data from the rooms table (Standard, Deluxe), so a new type needs no API change.
+
+## API tests
+- GET /rooms/availability for 12–14 Nov → 200 with R7 and R8.
+- POST /reservations for Maya, R7, 12–14 Nov → 201 R101; then Omar, R7, 13–15 Nov → 409 Unavailable.
+- POST /reservations for R8, 15–15 Nov → 400 InvalidDates as application/problem+json.
+- DELETE /reservations/R101 → 204; the same request again → 404 NotFound.
+
+Changing the expected 409 to 201 in the second test made it fail with `201 != 409`; changed back, all green.
+
+## After
+- Checks: 15 green: 12 tests (8 behaviour + 4 API) and `lint-imports`: Contracts: 3 kept, 0 broken.
+- The seven requests in docs/api-check.md answered exactly as expected.
+- Restart check: Maya's R102 survived the app restart; the reservations table shows R101 Cancelled and R102 Confirmed.
+
+# P08 design notes
+
+## Cache rule
+Booking and cancelling never read the cache: BookingService always asks PostgreSQL, so a stale copy can mislead a search but never decides a booking.
+
+## Experiment switches
+`python main.py --no-cache` (the cache keeps no copies) and `python main.py --no-invalidation` (bookings do not raise the version) rebuild the "No cache" and "Stale result" situations with the finished code. They change only the wiring in main.py; `python tools/run_experiment.py` uses them to run the whole experiment.
+
+## After
+- Checks: 17 green: 14 tests (8 behaviour + 6 API) and `lint-imports`: Contracts: 3 kept, 0 broken.
+- Removing the invalidation from POST made `test_a_booking_and_a_cancel_make_the_next_search_fresh` fail (the search still listed R7); put back, all green.
+- docs/cache-experiment.md: 2,000 → 2 database queries for 1,000 searches, the stale result, the fresh answer after invalidation, and the hot key.
+
+# P09 design notes
+
+## The bug
+Every test sent one request at a time, so none could find it: two bookings for R7 at the same moment both passed the overlap check and both were saved (`tools/race_http.py`, docs/interleaving.md).
+
+## What changed in the code
+- Reservation ids come from the PostgreSQL sequence `reservation_ids` (`next_reservation_id`), not from counting rows: counting gave two requests the same R101.
+- The store contract promises that `save` refuses an overlapping reservation with `OverlapRejected`. The list store keeps it with a check under its lock; PostgreSQL keeps it with the exclusion constraint `reservations_no_overlap`.
+- `BookingService.reserve` keeps the pre-check and turns `OverlapRejected` into `Unavailable`, so the guest gets 409 either way.
+- `main.py` reads `HOTEL_SLOW_STEP` (seconds between check and save) and `HOTEL_PORT` (a second instance on 5081).
+
+## After
+- Checks: 19 green: 16 tests (8 behaviour + 8 API) and `lint-imports`: Contracts: 3 kept, 0 broken.
+- Removing the check from the list store's `save` made both new tests fail (`[201, 201]` and `OverlapRejected not raised`); put back, all green.
+- The race against two instances: one 201, one 409, one confirmed reservation. A direct INSERT in psql is refused.
+- docs/interleaving.md: the trace and the four repairs with their costs; docs/adr-003-booking-concurrency.md: the decision.
+
+# P10 design notes
+
+## Choosing a concurrency model
+- Actor: rejected, it would serialise each room's bookings and move the booking rule out of the database.
+- Reactive pipeline: rejected, there is only one stage.
+- Fork–join: rejected, nobody waits for the email and it is not part of the booking.
+- Structured concurrency: rejected, the email must outlive the request that caused it.
+- Software transactional memory: rejected, there is no shared state to compose.
+- Kept: a bounded queue with one worker, because the work is one stage that nobody waits for and it needs a limit.
+- It still cannot survive the process dying: a killed app loses the queued emails (P17: transactional outbox).
+
+## Experiment switches
+`python main.py --no-queue` sends the email inside the request (Step 1) and `--no-drain` stops without draining. They change only the wiring in main.py; `python tools/queue_experiment.py` uses them.
+
+## After
+- Checks: 22 green: 19 tests (8 behaviour + 11 API) and `lint-imports`: Contracts: 3 kept, 0 broken.
+- With a 1-second email sender a booking answers in milliseconds; the burst of 30 into a queue of 10 accepted every booking and refused some confirmations, counted on GET /stats.
+- Ctrl+C drains the queue: completed equals accepted and queued is 0.
