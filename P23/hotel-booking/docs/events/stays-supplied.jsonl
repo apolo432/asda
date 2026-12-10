@@ -1,0 +1,7 @@
+{"stream": "stay-R101", "type": "BookingConfirmed", "schema": 1, "data": {"reservationId": "R101", "guestName": "Omar", "room": "R8", "checkIn": "2026-12-24", "checkOut": "2026-12-26"}}
+{"stream": "stay-R101", "type": "GuestCheckedIn", "schema": 1, "data": {"desk": "desk-1"}}
+{"stream": "stay-R101", "type": "RoomChanged", "schema": 1, "data": {"from": "R8", "to": "R7", "toType": "Standard", "reason": "heating broken in R8"}}
+{"stream": "stay-R101", "type": "GuestCheckedOut", "schema": 1, "data": {"desk": "desk-2"}}
+{"stream": "stay-R102", "type": "BookingConfirmed", "schema": 2, "data": {"reservationId": "R102", "guestName": "Maya", "room": "R7", "roomType": "Standard", "checkIn": "2026-12-27", "checkOut": "2026-12-29"}}
+{"stream": "stay-R102", "type": "GuestCheckedIn", "schema": 1, "data": {"desk": "desk-1"}}
+{"stream": "stay-R103", "type": "BookingConfirmed", "schema": 2, "data": {"reservationId": "R103", "guestName": "Nora", "room": "R8", "roomType": "Deluxe", "checkIn": "2026-12-27", "checkOut": "2026-12-28"}}
