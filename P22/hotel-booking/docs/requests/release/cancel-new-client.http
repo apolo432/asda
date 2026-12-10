@@ -1,0 +1,4 @@
+# A client built against contract 1.8.0 or later: it keeps the manageToken from the 201 and sends it.
+DELETE /reservations/R101 HTTP/1.1
+Host: localhost:5080
+Reservation-Token: k1.<the manageToken from the booking's 201>
