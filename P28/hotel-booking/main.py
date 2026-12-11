@@ -21,6 +21,9 @@ saga writes that down (P12c Step 4).
 HOTEL_EMAILS_IN_APP=0 (P14) stops the app from reading the broker for emails: the notification service
 (python notification_service.py) does it instead. 1, the default, is the P13 behaviour and the way back.
 HOTEL_CRASH_BEFORE_ACK=1 stops the app after an email is recorded and before the broker is told (P15).
+HOTEL_DB_HOST, HOTEL_REPLICA_HOST, HOTEL_PAYMENTS_HOST, HOTEL_REDIS_HOST and HOTEL_BROKER_HOST name the servers
+(localhost by default; the service names db, replica ... inside docker compose). HOTEL_LISTEN is the address the
+API listens on: localhost by default, 0.0.0.0 in a container.
 HOTEL_EMAIL_REFUSE=R102 makes the mail server refuse that reservation's email, to see it dead-lettered (P15).
 HOTEL_CRASH_AFTER_SEND=1 stops the app after an email is sent and before its row in emails commits (P17).
 HOTEL_RESILIENCE=0 turns the P18 guards off (1 by default); HOTEL_CARD_SECONDS=3 makes every call to the card
@@ -186,13 +189,17 @@ class RefusingMailServer:
         self._sender.send_confirmation(confirmation)
 
 
+def host(server: str) -> str:
+    return os.getenv(f"HOTEL_{server}_HOST", "localhost")
+
+
 def run_api() -> None:
     # The wiring for the web app: PostgreSQL, its replica and Redis from docker-compose.yml
     # (HOTEL_DB_PORT, HOTEL_REPLICA_PORT and HOTEL_REDIS_PORT only if 5432, 5433 or 6379 is taken).
-    engine = create_engine(f"postgresql+psycopg://hotel:hotel@localhost:{os.getenv('HOTEL_DB_PORT', '5432')}/hotel")
+    engine = create_engine(f"postgresql+psycopg://hotel:hotel@{host('DB')}:{os.getenv('HOTEL_DB_PORT', '5432')}/hotel")
     rooms = PostgresRoomCatalog(engine).all()
     # P12: the same tables on the replica, through a second engine: one engine is one database.
-    replica = create_engine(f"postgresql+psycopg://hotel:hotel@localhost:{os.getenv('HOTEL_REPLICA_PORT', '5433')}/hotel")
+    replica = create_engine(f"postgresql+psycopg://hotel:hotel@{host('REPLICA')}:{os.getenv('HOTEL_REPLICA_PORT', '5433')}/hotel")
     # P12: how long a guest's own reads stay on the primary after she writes. It must be far longer
     # than the lag you measured in Step 2; HOTEL_READ_YOUR_WRITES_SECONDS changes it.
     own_writes = ReadYourWrites(lambda: datetime.now(timezone.utc),
@@ -203,7 +210,7 @@ def run_api() -> None:
     stats = Stats()
     # P12c: a cache that stops answering fails within 2 seconds and is not retried, as the broker does, so a
     # booking never waits long for the search cache.
-    redis = Redis(host="localhost", port=int(os.getenv("HOTEL_REDIS_PORT", "6379")), decode_responses=True,
+    redis = Redis(host=host("REDIS"), port=int(os.getenv("HOTEL_REDIS_PORT", "6379")), decode_responses=True,
                   socket_connect_timeout=2, socket_timeout=2, retry=Retry(NoBackoff(), 0))
     redis.ping()  # stop here if Redis is not running
     copies = NoCopies() if "--no-cache" in sys.argv else RedisKeyValueStore(redis)
@@ -217,7 +224,7 @@ def run_api() -> None:
         # No retries inside the Redis client, and two-second timeouts: a broker that is down shows up
         # in the relay's and the email service's own loops, which say so once and try every second.
         port = int(os.getenv("HOTEL_BROKER_PORT", "6380"))
-        return RedisStreamBroker(lambda: Redis(host="localhost", port=port, decode_responses=True,
+        return RedisStreamBroker(lambda: Redis(host=host("BROKER"), port=port, decode_responses=True,
                                                retry=Retry(NoBackoff(), 0), socket_connect_timeout=2,
                                                socket_timeout=2))
 
@@ -252,7 +259,7 @@ def run_api() -> None:
     # P12c Step 3: the card company's database. A stopped one must answer at once, so a booking is
     # refused in two seconds rather than hanging; pool_pre_ping connects afresh after a restart.
     card = PostgresCardCompany(create_engine(
-        f"postgresql+psycopg://hotel:hotel@localhost:{os.getenv('HOTEL_PAYMENTS_PORT', '5434')}/payments",
+        f"postgresql+psycopg://hotel:hotel@{host('PAYMENTS')}:{os.getenv('HOTEL_PAYMENTS_PORT', '5434')}/payments",
         pool_pre_ping=True, pool_size=20, max_overflow=0, connect_args={"connect_timeout": 2}))
     slow = float(os.getenv("HOTEL_CARD_SECONDS", "0"))
     if slow:
@@ -299,10 +306,12 @@ def run_api() -> None:
     def pending_notes() -> dict:
         # P23: confirmations owed and not yet emailed: outbox rows with no row in emails. The oldest one's
         # age is the number to watch (the fitness function of P25 proposes 10 minutes).
+        # With HOTEL_EMAILS_IN_APP=0 the emails are recorded in the notification service's own database, so
+        # here the owed notes are the ones not yet handed to the broker.
+        owed = ("NOT EXISTS (SELECT 1 FROM emails e WHERE e.note_id = o.id)" if emails_in_app else "NOT o.sent")
         with engine.connect() as connection:
             count, oldest = connection.execute(text(
-                "SELECT count(*), extract(epoch FROM now() - min(created_at)) FROM outbox o"
-                " WHERE NOT EXISTS (SELECT 1 FROM emails e WHERE e.note_id = o.id)")).one()
+                "SELECT count(*), extract(epoch FROM now() - min(created_at)) FROM outbox o WHERE " + owed)).one()
         return {"count": count, "oldestSeconds": round(float(oldest), 1) if oldest is not None else None}
 
     def write_audit(record: AuditRecord) -> None:
@@ -371,7 +380,7 @@ def run_api() -> None:
                                admit=limit.admit if limit else lambda: True,
                                guard_counts=(lambda: {**card.counts, "breaker": card.breaker.state}) if guarded else None,
                                token_mode=token_mode, audit=write_audit, pending_notes=pending_notes),
-                    host="localhost", port=int(os.getenv("HOTEL_PORT", "5080")))
+                    host=os.getenv("HOTEL_LISTEN", "localhost"), port=int(os.getenv("HOTEL_PORT", "5080")))
     finally:
         # Nothing to drain any more: what is owed is in the outbox, and survives the stop.
         relay.stop()

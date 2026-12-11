@@ -95,10 +95,10 @@ def read_side(engine: Engine) -> FastAPI:
 
 def main() -> None:
     database = create_engine(
-        f"postgresql+psycopg://report:report@localhost:{os.getenv('HOTEL_REPORT_PORT', '5436')}/reporting",
+        f"postgresql+psycopg://report:report@{os.getenv('HOTEL_REPORT_HOST', 'localhost')}:{os.getenv('HOTEL_REPORT_PORT', '5436')}/reporting",
         pool_size=1, max_overflow=0, pool_pre_ping=True, connect_args={"connect_timeout": 2})
     port = int(os.getenv("HOTEL_BROKER_PORT", "6380"))
-    broker = RedisStreamBroker(lambda: Redis(host="localhost", port=port, decode_responses=True,
+    broker = RedisStreamBroker(lambda: Redis(host=os.getenv("HOTEL_BROKER_HOST", "localhost"), port=port, decode_responses=True,
                                              retry=Retry(NoBackoff(), 0), socket_connect_timeout=2,
                                              socket_timeout=2), group=GROUP, consumer="reporting-1")
     service = ReportingService(database, broker)
@@ -110,7 +110,7 @@ def main() -> None:
         threading.Thread(target=service.run, daemon=True).start()
     # P19: the read side. uvicorn stops on Ctrl+C or SIGTERM; the reader thread stops with the process.
     reads = create_engine(database.url, pool_size=2, max_overflow=0, pool_pre_ping=True)
-    uvicorn.run(read_side(reads), host="localhost", port=int(os.getenv("HOTEL_REPORT_HTTP_PORT", "5081")),
+    uvicorn.run(read_side(reads), host=os.getenv("HOTEL_LISTEN", "localhost"), port=int(os.getenv("HOTEL_REPORT_HTTP_PORT", "5081")),
                 log_level="warning")
     service.stop()
 

@@ -336,6 +336,20 @@ cd P28/hotel-booking
 python3 tools/defense_demo.py              # final room, lost reply, notification failure (about 15 s; empties the databases)
 ```
 
+The whole stack in containers - the servers and the three Python services (app on :5080, reporting on :5081):
+
+```bash
+cd P28/hotel-booking
+docker compose --profile app up -d --build --wait
+curl -s http://localhost:5080/stats; curl -s http://localhost:5081/occupancy
+HOTEL_SLOW_STEP=0.5 docker compose --profile app up -d app                     # an experiment switch: app restarts with it
+HOTEL_EMAILS_IN_APP=0 docker compose --profile app --profile notify up -d      # P14: emails from the notification service
+docker compose --profile app --profile notify down -v                         # stop everything, empty the databases
+bash stack-check.sh                                                           # all of it checked: 21 PASS/FAIL lines (empties the databases)
+```
+
+The tests and tools start their own main.py on :5080: stop the app container first (`docker compose --profile app stop app reporting`).
+
 ## Documents in each project
 
 | File | Content |

@@ -28,10 +28,10 @@ from hotel_booking.notifications.internal import EmailNotificationSender
 
 def main() -> None:
     database = create_engine(
-        f"postgresql+psycopg://notify:notify@localhost:{os.getenv('HOTEL_NOTIFY_PORT', '5435')}/notifications",
+        f"postgresql+psycopg://notify:notify@{os.getenv('HOTEL_NOTIFY_HOST', 'localhost')}:{os.getenv('HOTEL_NOTIFY_PORT', '5435')}/notifications",
         pool_size=1, max_overflow=0, pool_pre_ping=True, connect_args={"connect_timeout": 2})
     port = int(os.getenv("HOTEL_BROKER_PORT", "6380"))
-    broker = RedisStreamBroker(lambda: Redis(host="localhost", port=port, decode_responses=True,
+    broker = RedisStreamBroker(lambda: Redis(host=os.getenv("HOTEL_BROKER_HOST", "localhost"), port=port, decode_responses=True,
                                              retry=Retry(NoBackoff(), 0), socket_connect_timeout=2,
                                              socket_timeout=2))
     sender = EmailNotificationSender(send_seconds=float(os.getenv("HOTEL_EMAIL_SECONDS", "0")))

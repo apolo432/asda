@@ -1,6 +1,9 @@
 # The hotel booking app's database, its replica, the payments database, the cache, the broker and,
 # from P14, the notification service's own database and, from P16, the reporting service's.
 # Start: docker compose up -d   Stop: docker compose down
+# The whole stack, the Python services too, in containers:
+#   docker compose --profile app up -d --build --wait      then curl http://localhost:5080 and :5081
+# Without --profile app only the servers start, and main.py runs on your machine (the tests and tools expect that).
 services:
   db:
     image: postgres:18
@@ -18,6 +21,10 @@ services:
       - ./db/stays.sql:/docker-entrypoint-initdb.d/stays.sql:ro # P20: the front desk's event store, after init.sql
       - ./db/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro         # P12: who may connect, and how
       - hotel-data:/var/lib/postgresql                          # the data survives a restart
+    healthcheck:
+      test: pg_isready -U hotel -d hotel
+      interval: 1s
+      retries: 120
 
   # P12: a second PostgreSQL that copies every change db makes, and answers reads only.
   replica:
@@ -104,6 +111,10 @@ services:
     image: redis:8
     ports:
       - "6379:6379"                  # P08: copies of search answers, nothing that must survive
+    healthcheck:
+      test: redis-cli ping
+      interval: 1s
+      retries: 30
 
   # P12c: the message broker. A second Redis, kept apart from the cache: the cache may forget, the
   # broker may not. appendfsync always: a note is on disk before Redis says it has it.
@@ -118,6 +129,77 @@ services:
       retries: 30
     volumes:
       - broker-data:/data
+
+  # The Python services, only with --profile app. One image (built once, cached for the other two), three commands. The experiment switches of
+  # main.py pass through from your shell, e.g.  HOTEL_SLOW_STEP=0.5 docker compose --profile app up -d app
+  app:
+    profiles: [app]
+    build: .
+    image: hotel-booking:p28
+    command: python main.py
+    environment: &servers
+      HOTEL_DB_HOST: db
+      HOTEL_DB_PORT: "5432"
+      HOTEL_REPLICA_HOST: replica
+      HOTEL_REPLICA_PORT: "5432"
+      HOTEL_PAYMENTS_HOST: payments
+      HOTEL_PAYMENTS_PORT: "5432"
+      HOTEL_REDIS_HOST: cache
+      HOTEL_REDIS_PORT: "6379"
+      HOTEL_BROKER_HOST: broker
+      HOTEL_BROKER_PORT: "6379"
+      HOTEL_NOTIFY_HOST: notify-db
+      HOTEL_NOTIFY_PORT: "5432"
+      HOTEL_REPORT_HOST: report-db
+      HOTEL_REPORT_PORT: "5432"
+      HOTEL_SLOW_STEP: ${HOTEL_SLOW_STEP:-0}
+      HOTEL_EMAIL_SECONDS: ${HOTEL_EMAIL_SECONDS:-0}
+      HOTEL_EMAILS_IN_APP: ${HOTEL_EMAILS_IN_APP:-1}
+      HOTEL_EMAIL_REFUSE: ${HOTEL_EMAIL_REFUSE:-}
+      HOTEL_CARD_SECONDS: ${HOTEL_CARD_SECONDS:-0}
+      HOTEL_RESILIENCE: ${HOTEL_RESILIENCE:-1}
+      HOTEL_TOKEN_MODE: ${HOTEL_TOKEN_MODE:-required}
+      HOTEL_READ_YOUR_WRITES_SECONDS: ${HOTEL_READ_YOUR_WRITES_SECONDS:-5}
+    ports:
+      - "5080:5080"
+    depends_on:
+      db: {condition: service_healthy}
+      replica: {condition: service_healthy}
+      payments: {condition: service_healthy}
+      cache: {condition: service_healthy}
+      broker: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5080/stats', timeout=2)"]
+      interval: 2s
+      retries: 60
+
+  # P16, P19: the occupancy projection and its read side on :5081.
+  reporting:
+    profiles: [app]
+    build: .
+    image: hotel-booking:p28
+    command: python reporting_service.py
+    environment:
+      <<: *servers
+      HOTEL_REPORT_PAUSED: ${HOTEL_REPORT_PAUSED:-0}
+    ports:
+      - "5081:5081"
+    depends_on:
+      broker: {condition: service_healthy}
+      report-db: {condition: service_healthy}
+
+  # P14: the extracted email sender. Only one reader of the email group may run, so it starts only with
+  # --profile notify, together with HOTEL_EMAILS_IN_APP=0 for app:
+  #   HOTEL_EMAILS_IN_APP=0 docker compose --profile app --profile notify up -d
+  notifications:
+    profiles: [notify]
+    build: .
+    image: hotel-booking:p28
+    command: python notification_service.py
+    environment: *servers
+    depends_on:
+      notify-db: {condition: service_healthy}
+      broker: {condition: service_healthy}
 
 volumes:
   hotel-data:
